@@ -3,6 +3,9 @@
 // Run: node test-checkout.js
 
 require("dotenv").config();
+// Fresh clone: use a dummy secret so offline signature tests run without keys.
+process.env.RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "test_secret_offline";
+process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || "";
 const crypto = require("crypto");
 const checkout = require("../lib/checkout");
 

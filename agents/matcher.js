@@ -59,6 +59,14 @@ function formatPrefs(prefs) {
   return lines.length ? `\n\nCANDIDATE PREFERENCES:\n${lines.join("\n")}` : "";
 }
 
+// Keep head + tail: requirements often sit at the END of long JDs; a plain
+// head slice (old 4000-char cut) silently dropped them.
+function truncateDescription(d, max = 12000) {
+  if (d.length <= max) return d;
+  const head = Math.floor(max * 0.7);
+  return d.slice(0, head) + "\n[...truncated...]\n" + d.slice(-(max - head));
+}
+
 /**
  * Score one job against one profile.
  * profile: the parsed profile JSON from the parser agent
@@ -70,7 +78,7 @@ async function scoreJob(profile, job, prefs = null) {
     `CANDIDATE PROFILE:\n${JSON.stringify(profile)}\n\n` +
     `JOB POSTING:\nTitle: ${job.title}\nCompany: ${job.company}\n` +
     `Location: ${job.location}\nSalary: ${job.salary || "Not stated"}\n` +
-    `Description: ${(job.description || "").slice(0, 4000)}` +
+    `Description: ${truncateDescription(job.description || "")}` +
     formatPrefs(prefs);
 
   const result = await completeJSON(SYSTEM_PROMPT, userContent, "strong");
@@ -126,4 +134,4 @@ async function findMatches(profile, jobs, prefs = null, threshold = 75) {
   return scored.sort((a, b) => b.fit - a.fit);
 }
 
-module.exports = { scoreJob, findMatches };
+module.exports = { truncateDescription, scoreJob, findMatches };
