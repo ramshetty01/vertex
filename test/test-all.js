@@ -18,6 +18,7 @@ const SUITES = [
   "test-checkout.js",
   "test-jobs.js",
   "test-ats.js",
+  "test-p0.js",
 ];
 
 let failed = 0;

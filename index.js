@@ -26,6 +26,7 @@ const payments = require("./lib/payments");
 const checkout = require("./lib/checkout");
 const store = require("./lib/store");
 const messaging = require("./lib/messaging");
+const { verifyWebhookSignature } = require("./lib/webhook");
 const { config, logReadiness } = require("./lib/config");
 
 const app = express();
@@ -706,7 +707,20 @@ async function handleInbound(inbound) {
   ].includes(user.state);
   try {
     // ----- Global commands — work from ANY state, checked before the state machine -----
-    if (cmd === "restart") {
+    if (["delete my data", "delete", "erase", "stop"].includes(cmd)) {
+      // Erasure (noimos rigor): remove state, persisted record and resume files.
+      users.delete(from);
+      store.remove(from);
+      try {
+        for (const f of fs.readdirSync(UPLOAD_DIR)) {
+          if (f.startsWith(from.replace(/[^0-9]/g, "") + "-"))
+            fs.unlinkSync(path.join(UPLOAD_DIR, f));
+        }
+      } catch (_) {}
+      reply("🗑️ Done — your profile, applications and resume files are deleted. Send a resume PDF anytime to start again.");
+    } else if (["privacy", "consent"].includes(cmd)) {
+      reply("🔒 *Privacy:* I store your resume/profile only to match and apply to jobs you approve. Nothing is sent to employers without your tap. Type *delete my data* anytime to erase everything, *restart* to start over.");
+    } else if (cmd === "restart") {
       users.delete(from);
       store.remove(from);
       reply("🔄 Restarted! Send me your resume as a PDF to begin. 📄");
@@ -719,7 +733,8 @@ async function handleInbound(inbound) {
           "• *update* — log progress on an application (viewed / interview…)\n" +
           "• *invite* — share the bot with a friend\n" +
           "• *back* — re-show the current job\n" +
-          "• *restart* — start over\n\n" +
+          "• *restart* — start over\n" +
+          "• *privacy* — how your data is used · *delete my data* — erase everything\n\n" +
           "On a job card, tap *Interested* / *Not interested* / *Ask about role* (or reply 1/2/3)."
       );
     } else if (["invite", "share", "refer"].includes(cmd)) {
@@ -1134,7 +1149,13 @@ async function handleInbound(inbound) {
 
 // ---- Request providers (kapso, twilio): WhatsApp POSTs here ----
 app.post(["/", "/webhook"], async (req, res) => {
-  console.log("📥 POST /webhook"); // visible in Railway logs (Test B)
+  const sigCheck = verifyWebhookSignature(req.rawBody, req.headers["x-hub-signature-256"]);
+  if (!sigCheck.ok) {
+    console.error("❌ Webhook: bad signature — rejected");
+    return res.sendStatus(401);
+  }
+  if (sigCheck.skipped) console.warn("⚠️ WEBHOOK_SECRET unset — inbound webhook unverified");
+  console.log("📥 POST /webhook");
   const inbound = messaging.parseInbound(req);
   if (!inbound) {
     console.log("   (non-message event — ignored)");

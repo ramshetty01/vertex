@@ -5,9 +5,9 @@ const fs = require("fs");
 const pdfParse = require("pdf-parse");
 const { completeJSON } = require("../lib/llm");
 
-const SYSTEM_PROMPT =
+const systemPrompt = () =>
   "You extract structured data from resumes. Respond with ONLY valid JSON, no markdown. " +
-  "Today's date is 2026-07-05 (use it to compute durations from date ranges). Rules:\n" +
+  `Today's date is ${new Date().toISOString().slice(0,10)} (use it to compute durations from date ranges). Rules:\n` +
   '- "skills": technical skills only. "years" must be null unless the resume EXPLICITLY states years for that skill, or it is clearly computable from work-experience date ranges where that skill was used. NEVER guess.\n' +
   '- "titles": job/internship titles held at companies only (e.g. "AI Intern"). NEVER include project names, product names, or things the candidate built.\n' +
   '- "total_experience_years": sum ONLY of dated work/internship ranges, rounded to 1 decimal. Education and personal projects do not count.\n' +
@@ -24,7 +24,7 @@ async function parseResume(filePath) {
     throw new Error("EMPTY_PDF"); // scanned/protected PDF with no extractable text
   }
 
-  const profile = await completeJSON(SYSTEM_PROMPT, pdfText.slice(0, 8000), "strong");
+  const profile = await completeJSON(systemPrompt(), pdfText.slice(0, 8000), "strong");
 
   // Defensive cleanup — never trust LLM output blindly
   const junkLocation = /self-employed|remote|freelance|\d{4}/i;
