@@ -1,7 +1,7 @@
 // WhatsApp Job Bot — Step 3: real matching wired in
 // Run: node index.js
 // .env needs: NVIDIA_API_KEY + messaging provider vars (see lib/messaging.js)
-//   MESSAGING_PROVIDER=kapso (official, no cap) | wwebjs (testing) | twilio (9/day cap)
+//   MESSAGING_PROVIDER=meta (Cloud API direct) | kapso (official, no cap) | wwebjs (testing) | twilio (9/day cap)
 //
 // Flow: AWAITING_RESUME -> (ack instantly, parse in background) -> CONFIRMING_PROFILE
 //       -> intake (location/salary/notice) -> score jobs in background -> AWAITING_JOB_RESPONSE
@@ -1147,14 +1147,14 @@ async function handleInbound(inbound) {
   }
 }
 
-// ---- Request providers (kapso, twilio): WhatsApp POSTs here ----
+// ---- Request providers (meta, kapso, twilio): WhatsApp POSTs here ----
 app.post(["/", "/webhook"], async (req, res) => {
   const sigCheck = verifyWebhookSignature(req.rawBody, req.headers["x-hub-signature-256"]);
   if (!sigCheck.ok) {
     console.error("❌ Webhook: bad signature — rejected");
     return res.sendStatus(401);
   }
-  if (sigCheck.skipped) console.warn("⚠️ WEBHOOK_SECRET unset — inbound webhook unverified");
+  if (sigCheck.skipped) console.warn("⚠️ META_APP_SECRET/WEBHOOK_SECRET unset — inbound webhook unverified");
   console.log("📥 POST /webhook");
   const inbound = messaging.parseInbound(req);
   if (!inbound) {
@@ -1294,10 +1294,17 @@ app.post("/admin/send-digest", async (req, res) => {
   runDigestPush().catch((e) => console.error("❌ digest push:", e.message));
 });
 
-// Webhook verification (Kapso/Meta may GET the endpoint with a challenge to confirm it)
-app.get("/webhook", (req, res) =>
-  res.status(200).send(req.query["hub.challenge"] || req.query.challenge || "ok")
-);
+// Webhook verification. Meta Cloud API: GET with hub.mode=subscribe,
+// hub.verify_token (must equal META_VERIFY_TOKEN) and hub.challenge to echo back.
+// Wrong/absent token on a Meta handshake -> 403. Plain GET (health/ping) -> ok.
+app.get("/webhook", (req, res) => {
+  if (req.query["hub.mode"] || req.query["hub.verify_token"]) {
+    const v = messaging.verifyWebhook(req.query);
+    if (!v.ok) return res.sendStatus(403);
+    return res.status(200).send(v.challenge);
+  }
+  return res.status(200).send(req.query.challenge || "ok");
+});
 
 // Health check
 app.get("/", (_req, res) => res.send("Job bot is running ✅"));

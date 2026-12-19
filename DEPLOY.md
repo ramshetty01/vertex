@@ -38,7 +38,9 @@ Do NOT set `PORT` — Railway injects it; the app reads `process.env.PORT`.
 - Service → **Settings → Networking → Generate Domain** → `https://<app>.up.railway.app`.
 
 ## 5. Repoint webhooks to the deployed URL
-- Kapso: `kapso whatsapp webhooks new --phone-number-id 597907523413541 --url "https://<app>.up.railway.app/webhook" --event whatsapp.message.received --active`
+- Meta: developers.facebook.com → your app → WhatsApp → Configuration → Callback URL
+  `https://<app>.up.railway.app/webhook`, Verify token = `META_VERIFY_TOKEN`, subscribe `messages`.
+- Kapso (if used): `kapso whatsapp webhooks new --phone-number-id <id> --url "https://<app>.up.railway.app/webhook" --event whatsapp.message.received --active`
 - Razorpay dashboard → Webhooks → `https://<app>.up.railway.app/razorpay-webhook` (set the same secret as `RAZORPAY_WEBHOOK_SECRET`).
 
 ## 6. Proactive match sweep (retention loop)
@@ -54,7 +56,7 @@ Do NOT set `PORT` — Railway injects it; the app reads `process.env.PORT`.
   Within 24h (active pilot users) plain messages are fine. Wire a template before broad rollout.
 
 ## Notes
-- Keep `MESSAGING_PROVIDER=kapso`. `wwebjs` needs Chromium (heavy, stateful) — not for prod.
+- Keep `MESSAGING_PROVIDER=meta` (or `kapso`). `wwebjs` needs Chromium (heavy, stateful) — not for prod.
 - Optional build speed-up: set `PUPPETEER_SKIP_DOWNLOAD=true` (whatsapp-web.js pulls Chromium at install but kapso never uses it).
 - `better-sqlite3` is a native module; Nixpacks builds it automatically.
 - Health check path: `/` returns 200. Point Railway's healthcheck there if desired.

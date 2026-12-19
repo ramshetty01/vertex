@@ -19,6 +19,7 @@ const SUITES = [
   "test-jobs.js",
   "test-ats.js",
   "test-p0.js",
+  "test-meta.js",
 ];
 
 let failed = 0;
